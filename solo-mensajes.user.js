@@ -71,15 +71,38 @@ function pintarEstilo() {
 pintarEstilo();
 document.documentElement.append(estilo);
 
+const usuarioValido = (usuario) => /^[A-Za-z0-9._]{1,30}$/.test(usuario || '') &&
+  !/^(explore|reels?|direct|accounts|notifications|p|tv)$/i.test(usuario);
+
+function abrirPerfil(usuario) {
+  localStorage.setItem('solo-usuario', usuario);
+  location.assign(`/${usuario}/`);
+}
+
+// Pregunta a Instagram quién tiene la sesión. Si falla, usa el guardado y, sin él, lo pide.
+async function irAlPerfil() {
+  let usuario;
+  try {
+    const respuesta = await fetch('/api/v1/accounts/edit/web_form_data/', {
+      headers: { 'x-ig-app-id': '936619743392459' }, // identificador público de la web de Instagram
+    });
+    usuario = (await respuesta.json()).form_data.username;
+  } catch {
+    // sin red o Instagram cambió la respuesta
+  }
+  if (!usuarioValido(usuario)) usuario = localStorage.getItem('solo-usuario');
+  if (usuarioValido(usuario)) abrirPerfil(usuario);
+  else pedirUsuario();
+}
+
 function pedirUsuario() {
   const usuario = prompt(t.pedir)?.trim();
   if (usuario === undefined) return;
-  if (!/^[A-Za-z0-9._]{1,30}$/.test(usuario) || /^(explore|reels?|direct|accounts|notifications|p|tv)$/i.test(usuario)) {
+  if (!usuarioValido(usuario)) {
     alert(t.invalido);
     return;
   }
-  localStorage.setItem('solo-usuario', usuario);
-  location.assign(`/${usuario}/`);
+  abrirPerfil(usuario);
 }
 
 function crearBoton(texto, alPulsar) {
@@ -125,11 +148,7 @@ function crearBarra() {
       () => location.assign('/direct/inbox/')),
     crearIcono(t.avisos, 'M12 21l-7.5-7.5a5 5 0 0 1 7.5-6.5 5 5 0 0 1 7.5 6.5z',
       () => location.assign('/notifications/')),
-    crearIcono(t.perfil, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6', () => {
-      const usuario = localStorage.getItem('solo-usuario');
-      if (usuario) location.assign(`/${usuario}/`);
-      else pedirUsuario();
-    }),
+    crearIcono(t.perfil, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6', irAlPerfil),
     crearIcono(t.candado, 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', () => {
       panelAbierto = !panelAbierto;
       pintarBarra();
