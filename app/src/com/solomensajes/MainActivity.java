@@ -4,11 +4,13 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
@@ -18,16 +20,28 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
     private static final int ELEGIR_ARCHIVO = 1;
 
+    // Mismas rutas en las que el userscript no muestra su barra
+    private static final Pattern SIN_BARRA = Pattern.compile(
+            "^/(?:direct/t|accounts|reels?|tv|p|[^/]+/(?:reel|tv|p))(?:/|$)");
+    private static final String[] ACCIONES = {"mensajes", "notificaciones", "perfil", "candado"};
+
     private WebView web;
+    private LinearLayout barra;
+    private final ImageButton[] botones = new ImageButton[ACCIONES.length];
+    private boolean panelAbierto;
     private String script;
     private ValueCallback<Uri[]> pendiente;
 
@@ -37,9 +51,13 @@ public class MainActivity extends Activity {
         script = leerScript();
 
         web = new WebView(this);
-        FrameLayout raiz = new FrameLayout(this);
+        LinearLayout raiz = new LinearLayout(this);
+        raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setBackgroundColor(Color.BLACK);
-        raiz.addView(web);
+        raiz.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        barra = crearBarra();
+        raiz.addView(barra, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                Math.round(56 * getResources().getDisplayMetrics().density)));
         ajustarABarras(raiz);
         setContentView(raiz);
 
@@ -63,9 +81,19 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView vista, String direccion, Bitmap icono) {
+                panelAbierto = false; // una carga completa cierra el panel
+            }
+
+            // Tambien se llama con pushState
+            @Override
+            public void doUpdateVisitedHistory(WebView vista, String direccion, boolean recarga) {
+                actualizarBarra(direccion);
+            }
+
+            @Override
             public void onPageFinished(WebView vista, String direccion) {
-                Uri url = Uri.parse(direccion);
-                if ("https".equalsIgnoreCase(url.getScheme()) && esDe(url, "instagram.com")) {
+                if (esInstagram(direccion)) {
                     vista.evaluateJavascript(script, null);
                 }
             }
@@ -99,8 +127,75 @@ public class MainActivity extends Activity {
     private static boolean esDe(Uri url, String dominio) {
         String host = url.getHost();
         if (host == null) return false;
-        host = host.toLowerCase(java.util.Locale.ROOT);
+        host = host.toLowerCase(Locale.ROOT);
         return host.equals(dominio) || host.endsWith("." + dominio);
+    }
+
+    private static boolean esInstagram(String direccion) {
+        if (direccion == null) return false;
+        Uri url = Uri.parse(direccion);
+        return "https".equalsIgnoreCase(url.getScheme()) && esDe(url, "instagram.com");
+    }
+
+    private LinearLayout crearBarra() {
+        LinearLayout fila = new LinearLayout(this);
+        fila.setBackgroundColor(0xFF111111);
+        int[] iconos = {R.drawable.ic_mensajes, R.drawable.ic_avisos, R.drawable.ic_perfil,
+                R.drawable.ic_candado};
+        int[] textos = {R.string.mensajes, R.string.avisos, R.string.perfil, R.string.candado};
+        TypedValue pulsacion = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, pulsacion, true);
+        for (int i = 0; i < botones.length; i++) {
+            int accion = i;
+            ImageButton boton = new ImageButton(this);
+            boton.setImageResource(iconos[i]);
+            boton.setScaleType(ImageView.ScaleType.CENTER);
+            boton.setColorFilter(0xFF888888);
+            boton.setBackgroundResource(pulsacion.resourceId);
+            boton.setContentDescription(getString(textos[i]));
+            boton.setOnClickListener(v -> pulsar(accion));
+            fila.addView(boton, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
+            botones[i] = boton;
+        }
+        return fila;
+    }
+
+    private void pulsar(int accion) {
+        if (!esInstagram(web.getUrl())) return;
+        web.evaluateJavascript("window.__lockedin&&window.__lockedin." + ACCIONES[accion] + "()",
+                resultado -> {
+                    if (accion != 3) return;
+                    panelAbierto = "true".equals(resultado);
+                    actualizarBarra(web.getUrl());
+                });
+    }
+
+    private void actualizarBarra(String direccion) {
+        String camino = esInstagram(direccion) ? Uri.parse(direccion).getPath() : null;
+        String ruta = camino == null ? null : camino.toLowerCase(Locale.ROOT);
+        if (ruta == null || SIN_BARRA.matcher(ruta).find()) {
+            panelAbierto = false;
+            barra.setVisibility(View.GONE);
+            return;
+        }
+        barra.setVisibility(View.VISIBLE);
+        web.evaluateJavascript("localStorage.getItem('solo-usuario')", guardado -> {
+            // Llega como texto JSON: "usuario" o null
+            if (guardado == null) return;
+            String usuario = guardado.replace("\"", "").toLowerCase(Locale.ROOT);
+            boolean[] activos = {
+                ruta.startsWith("/direct/"),
+                ruta.startsWith("/notifications"),
+                !"null".equals(guardado) && (ruta + "/").startsWith("/" + usuario + "/"),
+                panelAbierto,
+            };
+            for (int i = 0; i < botones.length; i++) {
+                // Con el panel abierto solo se marca el candado
+                boolean activo = activos[i] && (!panelAbierto || i == 3);
+                botones[i].setColorFilter(activo ? Color.WHITE : 0xFF888888);
+                botones[i].setSelected(activo);
+            }
+        });
     }
 
     private void abrirFuera(Uri url) {
@@ -117,7 +212,7 @@ public class MainActivity extends Activity {
             byte[] bloque = new byte[4096];
             int n;
             while ((n = entrada.read(bloque)) != -1) salida.write(bloque, 0, n);
-            return "(function(){if(window.__solo)return;window.__solo=1;\n"
+            return "(function(){if(window.__solo)return;window.__solo=1;window.__barraNativa=true;\n"
                     + salida.toString("UTF-8") + "\n})()";
         } catch (IOException e) {
             throw new IllegalStateException("Falta el userscript en assets", e);

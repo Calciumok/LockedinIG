@@ -63,10 +63,11 @@ $apk = Join-Path $build 'Lockedinig.apk'
 
 $resZip = Join-Path $build 'res.zip'
 Invoke-Tool $aapt2 @('compile', '--dir', (Join-Path $PSScriptRoot 'res'), '-o', $resZip)
-Invoke-Tool $aapt2 @('link', '-o', $sinAlinear, '-I', $androidJar,
+$gen = Join-Path $build 'gen'  # R.java
+Invoke-Tool $aapt2 @('link', '-o', $sinAlinear, '-I', $androidJar, '--java', $gen,
     '--manifest', (Join-Path $PSScriptRoot 'AndroidManifest.xml'), '-A', $assets, $resZip)
 
-$fuentes = @(Get-ChildItem (Join-Path $PSScriptRoot 'src') -Recurse -Filter *.java | ForEach-Object { $_.FullName })
+$fuentes = @(Get-ChildItem (Join-Path $PSScriptRoot 'src'), $gen -Recurse -Filter *.java | ForEach-Object { $_.FullName })
 Invoke-Tool $javac (@('-encoding', 'UTF-8', '--release', '11', '-classpath', $androidJar, '-d', $clases) + $fuentes)
 
 $compiladas = @(Get-ChildItem $clases -Recurse -Filter *.class | ForEach-Object { $_.FullName })

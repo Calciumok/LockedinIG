@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mensajes">Mensajes</string>
+    <string name="avisos">Notificaciones</string>
+    <string name="perfil">Perfil</string>
+    <string name="candado">Candado</string>
+</resources>

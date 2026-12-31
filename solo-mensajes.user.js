@@ -143,27 +143,42 @@ function crearIcono(etiqueta, trazo, alPulsar) {
 let barra, panel, iconos;
 let panelAbierto = false;
 
-function crearBarra() {
+const acciones = {
+  mensajes: () => location.assign('/direct/inbox/'),
+  notificaciones: () => location.assign('/notifications/'),
+  perfil: irAlPerfil,
+  candado: () => {
+    panelAbierto = !panelAbierto;
+    pintarBarra();
+    return panelAbierto;
+  },
+};
+// En la app Android la barra es nativa (va debajo del WebView) y llama a estas acciones.
+const barraNativa = !!globalThis.__barraNativa;
+if (barraNativa) globalThis.__lockedin = acciones;
+
+function crearNav() {
   barra = document.createElement('nav');
   barra.style.cssText =
     'position: fixed; left: 0; right: 0; bottom: 0; height: 56px; z-index: 2147483647;' +
     'background: #111; border-top: 1px solid #333;';
   iconos = [
     crearIcono(t.mensajes, 'M12 3a9 9 0 1 1-4.5 16.8L3 21l1.2-4.5A9 9 0 0 1 12 3z',
-      () => location.assign('/direct/inbox/')),
+      acciones.mensajes),
     crearIcono(t.avisos, 'M12 21l-7.5-7.5a5 5 0 0 1 7.5-6.5 5 5 0 0 1 7.5 6.5z',
-      () => location.assign('/notifications/')),
-    crearIcono(t.perfil, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6', irAlPerfil),
-    crearIcono(t.candado, 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', () => {
-      panelAbierto = !panelAbierto;
-      pintarBarra();
-    }),
+      acciones.notificaciones),
+    crearIcono(t.perfil, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6',
+      acciones.perfil),
+    crearIcono(t.candado, 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', acciones.candado),
   ];
   barra.append(...iconos);
+}
 
+function crearPanel() {
   panel = document.createElement('div');
   panel.style.cssText =
-    'position: fixed; left: 0; right: 0; bottom: 57px; z-index: 2147483647; padding: 12px 16px;' +
+    'position: fixed; left: 0; right: 0; z-index: 2147483647; padding: 12px 16px;' +
+    `bottom: ${barraNativa ? '0' : '57px'};` +
     'background: #111; border-top: 1px solid #333; color: #fff; font: 16px sans-serif;';
   const titulo = document.createElement('strong');
   titulo.textContent = t.bloquear;
@@ -196,19 +211,23 @@ function crearBarra() {
 // La barra no sale en un chat (taparía la caja de texto), en /accounts/ ni en un reel o post.
 function pintarBarra() {
   if (!document.body) return;
-  if (!barra) crearBarra();
-  if (!barra.isConnected) document.body.append(panel, barra);
+  if (!panel) {
+    if (!barraNativa) crearNav();
+    crearPanel();
+  }
+  if (!(barra || panel).isConnected) document.body.append(...[panel, barra].filter(Boolean));
   const ruta = location.pathname.toLowerCase();
   const visible = !/^\/(?:direct\/t|accounts|reels?|tv|p|[^\/]+\/(?:reel|tv|p))(?:\/|$)/.test(ruta);
   if (!visible) panelAbierto = false;
-  barra.style.display = visible ? 'flex' : 'none';
   panel.style.display = panelAbierto ? 'block' : 'none';
-  document.body.style.paddingBottom = visible ? '56px' : '';
 
   if (/^\/direct\/inbox\/?$/.test(ruta)) {
     const visto = usuarioDeLaBandeja();
     if (visto) localStorage.setItem('solo-usuario', visto);
   }
+  if (barraNativa) return;
+  barra.style.display = visible ? 'flex' : 'none';
+  document.body.style.paddingBottom = visible ? '56px' : '';
   const usuario = localStorage.getItem('solo-usuario')?.toLowerCase();
   const activos = [
     ruta.startsWith('/direct/'),
