@@ -234,6 +234,9 @@ function crearPanel() {
 }
 
 // La barra no sale en un chat (taparía la caja de texto), en /accounts/ ni en un reel o post.
+const rutaConBarra = (ruta) =>
+  !/^\/(?:direct\/t|accounts|reels?|tv|p|[^\/]+\/(?:reel|tv|p))(?:\/|$)/.test(ruta.toLowerCase());
+
 function pintarBarra() {
   if (!document.body) return;
   if (!panel) {
@@ -242,7 +245,7 @@ function pintarBarra() {
   }
   if (!(barra || panel).isConnected) document.body.append(...[panel, barra].filter(Boolean));
   const ruta = location.pathname.toLowerCase();
-  const visible = !/^\/(?:direct\/t|accounts|reels?|tv|p|[^\/]+\/(?:reel|tv|p))(?:\/|$)/.test(ruta);
+  const visible = rutaConBarra(ruta);
   if (!visible) panelAbierto = false;
   panel.style.display = panelAbierto ? 'block' : 'none';
 
@@ -281,5 +284,14 @@ function vigilar() {
   sessionStorage.setItem('solo-anterior', ruta);
   pintarBarra();
 }
+// Oculta la barra de Instagram antes de que se pinte, sin esperar al intervalo.
+let cuadro = 0;
+new MutationObserver(() => {
+  cuadro ||= requestAnimationFrame(() => {
+    cuadro = 0;
+    if (document.body && panel && rutaConBarra(location.pathname)) ocultarBarraWeb();
+  });
+}).observe(document.documentElement, { childList: true, subtree: true });
+
 vigilar();
 setInterval(vigilar, 300);

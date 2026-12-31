@@ -7,13 +7,21 @@ const vm = require('node:vm');
 // Carga el userscript con un navegador mínimo y saca `permitida`
 const codigo = fs.readFileSync(path.join(__dirname, '..', 'solo-mensajes.user.js'), 'utf8');
 const elemento = () => ({ style: {}, append() {} });
+let alCambiar;
+let cuadros = 0;
 const permitida = vm.runInNewContext(`${codigo}\n;permitida`, {
   document: { createElement: elemento, documentElement: elemento(), body: null },
   location: { pathname: '/direct/inbox/', replace() {} },
   sessionStorage: { getItem: () => null, setItem() {} },
   localStorage: { getItem: () => null, setItem() {} },
   setInterval() {},
+  MutationObserver: class { constructor(f) { alCambiar = f; } observe() {} },
+  requestAnimationFrame: () => ++cuadros,
 });
+// Varios cambios seguidos piden un solo cuadro
+alCambiar();
+alCambiar();
+assert.strictEqual(cuadros, 1);
 
 const casos = [
   ['/', '/direct/inbox/', false],
