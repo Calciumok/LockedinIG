@@ -22,12 +22,34 @@ const permitida = (ruta, anterior, bloqueos = {}) => {
   return !id || deChat || idReel(anterior) === id;
 };
 
+// Sigue el idioma del teléfono; si no es ninguno de estos, inglés.
+const TEXTOS = {
+  es: { mensajes: 'Mensajes', avisos: 'Notificaciones', perfil: 'Perfil', candado: 'Candado',
+    bloquear: 'Bloquear', inicio: 'Pantalla principal', explorar: 'Explorar', buscar: 'Buscar',
+    reels: 'Reels que no te mandaron', abrir: 'Abrir', cambiar: 'Cambiar usuario',
+    pedir: 'Tu usuario de Instagram (sin @)', invalido: 'Usuario no válido' },
+  en: { mensajes: 'Messages', avisos: 'Notifications', perfil: 'Profile', candado: 'Lock',
+    bloquear: 'Block', inicio: 'Home feed', explorar: 'Explore', buscar: 'Search',
+    reels: 'Reels nobody sent you', abrir: 'Open', cambiar: 'Change username',
+    pedir: 'Your Instagram username (without @)', invalido: 'Invalid username' },
+  pt: { mensajes: 'Mensagens', avisos: 'Notificações', perfil: 'Perfil', candado: 'Cadeado',
+    bloquear: 'Bloquear', inicio: 'Página inicial', explorar: 'Explorar', buscar: 'Pesquisar',
+    reels: 'Reels que não te enviaram', abrir: 'Abrir', cambiar: 'Mudar usuário',
+    pedir: 'Seu nome de usuário do Instagram (sem @)', invalido: 'Usuário inválido' },
+  de: { mensajes: 'Nachrichten', avisos: 'Mitteilungen', perfil: 'Profil', candado: 'Schloss',
+    bloquear: 'Blockieren', inicio: 'Startseite', explorar: 'Entdecken', buscar: 'Suchen',
+    reels: 'Reels, die dir niemand geschickt hat', abrir: 'Öffnen', cambiar: 'Benutzername ändern',
+    pedir: 'Dein Instagram-Benutzername (ohne @)', invalido: 'Ungültiger Benutzername' },
+};
+const textos = (idioma) => TEXTOS[String(idioma).slice(0, 2).toLowerCase()] || TEXTOS.en;
+const t = textos(globalThis.navigator?.language);
+
 // clave, texto, ruta que abre y enlaces de Instagram que se ocultan
 const SECCIONES = [
-  ['inicio', 'Pantalla principal', '/', 'a[href="/"]'],
-  ['explorar', 'Explorar', '/explore/', 'a[href^="/explore"]:not([href^="/explore/search"])'],
-  ['buscar', 'Buscar', '/explore/search/', 'a[href^="/explore/search"]'],
-  ['reels', 'Reels que no te mandaron', '/reels/', 'a[href^="/reels"]'],
+  ['inicio', t.inicio, '/', 'a[href="/"]'],
+  ['explorar', t.explorar, '/explore/', 'a[href^="/explore"]:not([href^="/explore/search"])'],
+  ['buscar', t.buscar, '/explore/search/', 'a[href^="/explore/search"]'],
+  ['reels', t.reels, '/reels/', 'a[href^="/reels"]'],
 ];
 
 function leerBloqueos() {
@@ -50,10 +72,10 @@ pintarEstilo();
 document.documentElement.append(estilo);
 
 function pedirUsuario() {
-  const usuario = prompt('Tu usuario de Instagram (sin @)')?.trim();
+  const usuario = prompt(t.pedir)?.trim();
   if (usuario === undefined) return;
   if (!/^[A-Za-z0-9._]{1,30}$/.test(usuario) || /^(explore|reels?|direct|accounts|notifications|p|tv)$/i.test(usuario)) {
-    alert('Usuario no válido');
+    alert(t.invalido);
     return;
   }
   localStorage.setItem('solo-usuario', usuario);
@@ -99,16 +121,16 @@ function crearBarra() {
     'position: fixed; left: 0; right: 0; bottom: 0; height: 56px; z-index: 2147483647;' +
     'background: #111; border-top: 1px solid #333;';
   iconos = [
-    crearIcono('Mensajes', 'M12 3a9 9 0 1 1-4.5 16.8L3 21l1.2-4.5A9 9 0 0 1 12 3z',
+    crearIcono(t.mensajes, 'M12 3a9 9 0 1 1-4.5 16.8L3 21l1.2-4.5A9 9 0 0 1 12 3z',
       () => location.assign('/direct/inbox/')),
-    crearIcono('Notificaciones', 'M12 21l-7.5-7.5a5 5 0 0 1 7.5-6.5 5 5 0 0 1 7.5 6.5z',
+    crearIcono(t.avisos, 'M12 21l-7.5-7.5a5 5 0 0 1 7.5-6.5 5 5 0 0 1 7.5 6.5z',
       () => location.assign('/notifications/')),
-    crearIcono('Perfil', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6', () => {
+    crearIcono(t.perfil, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6', () => {
       const usuario = localStorage.getItem('solo-usuario');
       if (usuario) location.assign(`/${usuario}/`);
       else pedirUsuario();
     }),
-    crearIcono('Candado', 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', () => {
+    crearIcono(t.candado, 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', () => {
       panelAbierto = !panelAbierto;
       pintarBarra();
     }),
@@ -120,7 +142,7 @@ function crearBarra() {
     'position: fixed; left: 0; right: 0; bottom: 57px; z-index: 2147483647; padding: 12px 16px;' +
     'background: #111; border-top: 1px solid #333; color: #fff; font: 16px sans-serif;';
   const titulo = document.createElement('strong');
-  titulo.textContent = 'Bloquear';
+  titulo.textContent = t.bloquear;
   panel.append(titulo);
   const bloqueos = leerBloqueos();
   for (const [clave, texto, ruta] of SECCIONES) {
@@ -131,8 +153,8 @@ function crearBarra() {
     const casilla = document.createElement('input');
     casilla.type = 'checkbox';
     casilla.checked = bloqueos[clave];
-    const abrir = crearBoton('Abrir', () => location.assign(ruta));
-    abrir.setAttribute('aria-label', `Abrir ${texto}`);
+    const abrir = crearBoton(t.abrir, () => location.assign(ruta));
+    abrir.setAttribute('aria-label', `${t.abrir}: ${texto}`);
     abrir.hidden = casilla.checked;
     casilla.onchange = () => {
       const nuevos = { ...leerBloqueos(), [clave]: casilla.checked };
@@ -144,7 +166,7 @@ function crearBarra() {
     fila.append(etiqueta, abrir);
     panel.append(fila);
   }
-  panel.append(crearBoton('Cambiar usuario', pedirUsuario));
+  panel.append(crearBoton(t.cambiar, pedirUsuario));
 }
 
 // La barra no sale en un chat (taparía la caja de texto), en /accounts/ ni en un reel o post.
