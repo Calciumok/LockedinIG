@@ -1,0 +1,8 @@
+# Llaves de firma: nunca se suben
+*.keystore
+*.jks
+
+# Generado al compilar
+app/build/
+*.apk
+*.idsig
