@@ -79,18 +79,22 @@ function abrirPerfil(usuario) {
   location.assign(`/${usuario}/`);
 }
 
-// Pregunta a Instagram quién tiene la sesión. Si falla, usa el guardado y, sin él, lo pide.
-async function irAlPerfil() {
-  let usuario;
-  try {
-    const respuesta = await fetch('/api/v1/accounts/edit/web_form_data/', {
-      headers: { 'x-ig-app-id': '936619743392459' }, // identificador público de la web de Instagram
-    });
-    usuario = (await respuesta.json()).form_data.username;
-  } catch {
-    // sin red o Instagram cambió la respuesta
+// El título centrado de la bandeja es tu usuario (siempre en minúsculas, así no se
+// confunde con un rótulo como "Messages"). Se guarda cada vez que se ve.
+function usuarioDeLaBandeja() {
+  for (const elemento of document.querySelectorAll('h1, h2, span, div')) {
+    if (elemento.childElementCount) continue;
+    const texto = elemento.textContent.trim();
+    if (!/^[a-z0-9._]+$/.test(texto) || !usuarioValido(texto)) continue;
+    const caja = elemento.getBoundingClientRect();
+    const centro = (caja.left + caja.right) / 2;
+    if (caja.height && caja.top >= 0 && caja.top < 80 &&
+      centro > innerWidth * 0.25 && centro < innerWidth * 0.75) return texto;
   }
-  if (!usuarioValido(usuario)) usuario = localStorage.getItem('solo-usuario');
+}
+
+function irAlPerfil() {
+  const usuario = localStorage.getItem('solo-usuario');
   if (usuarioValido(usuario)) abrirPerfil(usuario);
   else pedirUsuario();
 }
@@ -200,6 +204,10 @@ function pintarBarra() {
   panel.style.display = panelAbierto ? 'block' : 'none';
   document.body.style.paddingBottom = visible ? '56px' : '';
 
+  if (/^\/direct\/inbox\/?$/.test(ruta)) {
+    const visto = usuarioDeLaBandeja();
+    if (visto) localStorage.setItem('solo-usuario', visto);
+  }
   const usuario = localStorage.getItem('solo-usuario')?.toLowerCase();
   const activos = [
     ruta.startsWith('/direct/'),
