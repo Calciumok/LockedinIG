@@ -79,13 +79,38 @@ function abrirPerfil(usuario) {
   location.assign(`/${usuario}/`);
 }
 
+// Solo su texto propio, sin el de los hijos.
+const textoPropio = (elemento) => [...elemento.childNodes].filter((n) => n.nodeType === 3)
+  .map((n) => n.textContent).join('').trim();
+
+// La web móvil pone su propia barra inferior y la franja "Use the app": se ocultan.
+function ocultarBarraWeb() {
+  const abajo = (caja) => caja.height > 0 && caja.top >= innerHeight - 200;
+  const pistas = [
+    // Estrecho como un icono: una fila entera que enlace a la bandeja es contenido.
+    ...[...document.querySelectorAll('a[href^="/direct/inbox"]')]
+      .filter((a) => a.getBoundingClientRect().width < innerWidth / 2),
+    ...[...document.querySelectorAll('span, div, button, a')]
+      .filter((e) => /^(use the app|usar la app|usar o app|app verwenden)$/i.test(textoPropio(e))),
+  ];
+  for (const pista of pistas) {
+    if (barra?.contains(pista) || panel.contains(pista) || !abajo(pista.getBoundingClientRect())) continue;
+    let franja;
+    for (let e = pista; e && e !== document.body; e = e.parentElement) {
+      const caja = e.getBoundingClientRect();
+      if (!abajo(caja) || caja.height > 120) break;
+      if (caja.width >= innerWidth * 0.9) franja = e;
+    }
+    franja?.style.setProperty('display', 'none', 'important');
+  }
+}
+
 // El título centrado de la bandeja es tu usuario (siempre en minúsculas, así no se
 // confunde con un rótulo como "Messages"). Se guarda cada vez que se ve.
 function usuarioDeLaBandeja() {
   for (const elemento of document.querySelectorAll('h1, h2, span, div, button, a')) {
     // Solo su texto propio: la flecha de al lado puede estar dentro del mismo elemento.
-    const texto = [...elemento.childNodes].filter((n) => n.nodeType === 3)
-      .map((n) => n.textContent).join('').trim();
+    const texto = textoPropio(elemento);
     if (!/^[a-z0-9._]+$/.test(texto) || !usuarioValido(texto)) continue;
     const caja = elemento.getBoundingClientRect();
     const centro = (caja.left + caja.right) / 2;
@@ -225,6 +250,7 @@ function pintarBarra() {
     const visto = usuarioDeLaBandeja();
     if (visto) localStorage.setItem('solo-usuario', visto);
   }
+  if (visible) ocultarBarraWeb();
   if (barraNativa) return;
   barra.style.display = visible ? 'flex' : 'none';
   document.body.style.paddingBottom = visible ? '56px' : '';
