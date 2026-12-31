@@ -82,9 +82,10 @@ function abrirPerfil(usuario) {
 // El título centrado de la bandeja es tu usuario (siempre en minúsculas, así no se
 // confunde con un rótulo como "Messages"). Se guarda cada vez que se ve.
 function usuarioDeLaBandeja() {
-  for (const elemento of document.querySelectorAll('h1, h2, span, div')) {
-    if (elemento.childElementCount) continue;
-    const texto = elemento.textContent.trim();
+  for (const elemento of document.querySelectorAll('h1, h2, span, div, button, a')) {
+    // Solo su texto propio: la flecha de al lado puede estar dentro del mismo elemento.
+    const texto = [...elemento.childNodes].filter((n) => n.nodeType === 3)
+      .map((n) => n.textContent).join('').trim();
     if (!/^[a-z0-9._]+$/.test(texto) || !usuarioValido(texto)) continue;
     const caja = elemento.getBoundingClientRect();
     const centro = (caja.left + caja.right) / 2;
